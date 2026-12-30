@@ -1,0 +1,38 @@
+[package]
+name = "rgi-observer"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "MU1367 guidance reader: Rust port of ../reader/reader.c"
+publish = false
+
+[lib]
+name = "rgi_observer"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rgi-observer"
+path = "src/main.rs"
+test = false
+bench = false
+
+[features]
+# Tests only: read/write/waitpid/rename/fopen go through tests/reader-faults.c, and
+# READER_TEST_WINDOW_MS / READER_TEST_MAX_TOTAL can override two limits at compile time.
+faults = []
+
+[dependencies]
+# Pinned to the version the QNX 6.5 toolchain image patches for target_env "nto65".
+libc = { version = "=0.2.191", default-features = false }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true
+# Arithmetic wrap would be a logic error here; abort instead of publishing a bad record.
+overflow-checks = true
