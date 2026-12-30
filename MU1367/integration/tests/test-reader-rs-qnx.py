@@ -26,9 +26,18 @@ def host(a):
  a.output.mkdir(parents=True)
  subprocess.run([*docker,'run','--rm','--platform','linux/amd64','-v',str(REPO)+':/repo:ro','-v',str(a.firmware.resolve())+':/firmware:ro','-v',str(a.output.resolve())+':/out',image,'python3','/repo/'+str(Path(__file__).resolve().relative_to(REPO)),'--inside'],check=True)
 
+# Debian's clang lowers struct clears/copies in the C baseline to ARM run-time helpers that
+# neither the factory libc nor this link provides. Rust brings its own (compiler_builtins).
+AEABI="""#include <string.h>
+#define A(n) void __aeabi_memclr##n(void *d,size_t c){memset(d,0,c);} \\
+ void __aeabi_memset##n(void *d,size_t c,int v){memset(d,v,c);} \\
+ void __aeabi_memcpy##n(void *d,const void *s,size_t c){memcpy(d,s,c);}
+A() A(4) A(8)
+"""
+
 def cc(source,obj,*extra):subprocess.run(['clang',*CFLAGS,*extra,'-c',str(source),'-o',str(obj)],check=True)
 def ld(out,*objs):
- lib=T+'/lib';subprocess.run(['arm-unknown-nto-qnx6.5.0eabi-ld','-m','armnto','-Qy','--dynamic-linker','/usr/lib/ldqnx.so.2','-L'+lib,lib+'/crt1.o',lib+'/crti.o',lib+'/crtbegin.o',*map(str,objs),'-lc',lib+'/crtend.o',lib+'/crtn.o','-o',str(out)],check=True)
+ lib=T+'/lib';subprocess.run(['arm-unknown-nto-qnx6.5.0eabi-ld','-m','armnto','-Qy','--dynamic-linker','/usr/lib/ldqnx.so.2','-L'+lib,lib+'/crt1.o',lib+'/crti.o',lib+'/crtbegin.o',*map(str,objs),str(Path(out).parent/'aeabi.o'),'-lc',lib+'/crtend.o',lib+'/crtn.o','-o',str(out)],check=True)
 def cargo(work,name,*args,**env):
  # The patched libc changes Cargo.lock, so build a copy.
  crate=work/'crate'
@@ -73,7 +82,7 @@ def inside():
  fixtures=load('fixtures',RG/'test-rgi-publication.py')
  firmware=Path('/firmware');libc=observer.firmware_file(firmware,'proc/boot/libc.so.3');assert sha(libc)==LIBC,'MU1367 K4525 firmware required'
  pipe=observer.firmware_file(firmware,'sbin/pipe')
- cc(HERE/'reader-faults.c',work/'faults.o');cc(RG/'release/qnx-smoke.c',work/'base.o','-Dmain=baseline_main');cc(HERE/'reader-qnx.c',work/'smoke.o');ld(work/'smoke',work/'smoke.o',work/'base.o')
+ (work/'aeabi.c').write_text(AEABI);cc(work/'aeabi.c',work/'aeabi.o');cc(HERE/'reader-faults.c',work/'faults.o');cc(RG/'release/qnx-smoke.c',work/'base.o','-Dmain=baseline_main');cc(HERE/'reader-qnx.c',work/'smoke.o');ld(work/'smoke',work/'smoke.o',work/'base.o')
  src=HERE.parent/'src/reader/reader.c'
  cc(src,work/'c.o');ld(work/'c',work/'c.o');cc(src,work/'cf.o',*WRAP);ld(work/'c-fault',work/'cf.o',work/'faults.o')
  rust=cargo(work,'target');again=cargo(work,'target-again')
