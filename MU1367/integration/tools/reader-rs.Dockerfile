@@ -8,7 +8,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=rust-build /opt/rustup /opt/rustup
 COPY --from=rust-build /opt/cargo  /opt/cargo
 COPY --from=rust-build /opt/rust   /opt/rust
-COPY tests/qemu /opt/qemu-fixture
+# Named context: the toolchain's .dockerignore excludes tests/.
+COPY --from=qemu-fixture . /opt/qemu-fixture
 # The SDP's image builder is 32-bit x86. Run it through qemu-user so that hosts which
 # emulate only 64-bit x86 (Apple silicon) work without any change to the Docker VM.
 RUN cd /opt/qnx650/host/linux/x86/usr/bin && for t in mkxfs mkifsf_elf; do \

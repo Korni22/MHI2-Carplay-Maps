@@ -22,7 +22,7 @@ def load(name,path):
 def host(a):
  docker=['docker','--context',a.context];image='mu1367-reader-rs'
  recipe=(a.toolchain/'Dockerfile').read_text()+(HERE.parent/'tools/reader-rs.Dockerfile').read_text()
- subprocess.run([*docker,'buildx','build','--builder',a.builder or a.context,'--load','--platform','linux/amd64','--target','reader-rs','-t',image,'-f','-',str(a.toolchain)],input=recipe,text=True,check=True)
+ subprocess.run([*docker,'buildx','build','--builder',a.builder or a.context,'--load','--platform','linux/amd64','--build-context','qemu-fixture='+str(a.toolchain/'tests/qemu'),'--target','reader-rs','-t',image,'-f','-',str(a.toolchain)],input=recipe,text=True,check=True)
  a.output.mkdir(parents=True)
  subprocess.run([*docker,'run','--rm','--platform','linux/amd64','-v',str(REPO)+':/repo:ro','-v',str(a.firmware.resolve())+':/firmware:ro','-v',str(a.output.resolve())+':/out',image,'python3','/repo/'+str(Path(__file__).resolve().relative_to(REPO)),'--inside'],check=True)
 
